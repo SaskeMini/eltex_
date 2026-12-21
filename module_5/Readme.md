@@ -89,8 +89,28 @@ kobject_put(leds_kobj);
 
 5. Отсутствие "магических переменных". Все константы объявлены в #define
 
-6. 
+6. Все глобальные переменные и функции скрыты внутри файла через static
 
+### Проверка работоспособности:
+
+![Тестирование](3/Results.png)
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="3/1.jpg" alt="Скриншот 1" width="320"><br>
+      <sub>echo 1 ...</sub>
+    </td>
+    <td align="center">
+      <img src="3/4.jpg" alt="Скриншот 2" width="320"><br>
+      <sub>echo 4 ...</sub>
+    </td>
+    <td align="center">
+      <img src="3/7.jpg" alt="Скриншот 3" width="320"><br>
+      <sub>echo 7 ...</sub>
+    </td>
+  </tr>
+</table>
 
 
 
