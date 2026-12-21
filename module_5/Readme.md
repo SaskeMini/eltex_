@@ -31,10 +31,14 @@ MODULE_DESCRIPTION("Hello World eltex module 5 task 1");
 Исправление багов и уязвимостей:
 
 1. Память выделяется динамически под реальный размер входных данных, а также разработана защита от переполнения памяти 
-```c #define MAX_WRITE_SIZE (1024 * 1024) ```
+```c
+ #define MAX_WRITE_SIZE (1024 * 1024)
+ ```
 
 2. Имя вынесено в единую константу PROC_FILENAME
-```c #define PROC_FILENAME "eltex_proc" ```
+```c
+#define PROC_FILENAME "eltex_proc"
+```
 
 3. Исправлено смещение указателя чтения
 
