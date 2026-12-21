@@ -63,3 +63,9 @@ MODULE_DESCRIPTION("Hello World eltex module 5 task 1");
 ![Удаление](2/Delete_module.png)
 
 ## 3 задание
+
+В ходе работы был написан модуль ядра линукс на основе иного исходного кода: https://pastebin.com/r46SDJzs и https://pastebin.com/qEKTZZcB
+
+Модуль позволяет управлять миганием лампочек на клавиатуре при помощи ioctl. Управлением миганием через sysfs.
+
+Исходники были объеденены в единый файл kbleds.c
