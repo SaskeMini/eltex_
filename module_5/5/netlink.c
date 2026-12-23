@@ -1,83 +1,96 @@
-// Source - https://stackoverflow.com/a/27782733
-// Posted by K_K, modified by community. See post 'Timeline' for change history
-// Retrieved 2026-05-05, License - CC BY-SA 3.0
-
 #include <linux/module.h>
+#include <linux/kernel.h>
+#include <linux/init.h>
+#include <linux/slab.h>
 #include <net/sock.h>
 #include <linux/netlink.h>
 #include <linux/skbuff.h>
 #include <net/net_namespace.h>
 
 #define NETLINK_USER 31
+#define MAX_PAYLOAD 1024
 
-struct sock *nl_sk = NULL;
+static struct sock *nl_sk = NULL;
 
-static void hello_nl_recv_msg(struct sk_buff *skb)
+static void nl_recv_msg(struct sk_buff *skb)
 {
-
     struct nlmsghdr *nlh;
-    int pid;
     struct sk_buff *skb_out;
-    int msg_size;
-    char *msg = "Hello from kernel";
-    int res;
+    u32 pid;
+    int msg_size, res, payload_len;
+    const char *reply_msg = "Default message 2";
+    char *recv_buf;
 
-    printk(KERN_INFO "Entering: %s\n", __FUNCTION__);
-
-    msg_size = strlen(msg);
-
-    nlh = (struct nlmsghdr *)skb->data;
-    printk(KERN_INFO "Netlink received msg payload: %s\n", (char *)nlmsg_data(nlh));
-    pid = nlh->nlmsg_pid; /*pid of sending process */
-
-    skb_out = nlmsg_new(msg_size, 0);
-
-    if (!skb_out)
-    {
-
-        printk(KERN_ERR "Failed to allocate new skb\n");
+    if (!skb) { return; }
+    if (skb->len < nlmsg_total_size(0)) {
+        pr_err("nl_module: received packet too short\n");
         return;
-
     }
+
+    nlh = nlmsg_hdr(skb);
+    if (nlh->nlmsg_len < NLMSG_HDRLEN || skb->len < nlh->nlmsg_len) {
+        pr_err("nl_module: invalid nlmsg_len\n");
+        return;
+    }
+
+    pid = nlh->nlmsg_pid;
+    if (pid == 0) {
+        pr_err("nl_module: invalid sender PID 0\n");
+        return;
+    }
+    payload_len = nlmsg_len(nlh);
+    if (payload_len >= MAX_PAYLOAD) { payload_len = MAX_PAYLOAD - 1; }
+
+
+    recv_buf = kmalloc(payload_len + 1, GFP_KERNEL);
+    if (!recv_buf) {
+        pr_err("nl_module: failed to allocate memory for recv_buf\n");
+        return;
+    }
+
+    memcpy(recv_buf, nlmsg_data(nlh), payload_len);
+    recv_buf[payload_len] = '\0';
+
+    pr_info("nl_module: received from PID %u: %s\n", pid, recv_buf);
+
+    kfree(recv_buf);
+
+    msg_size = strlen(reply_msg) + 1;
+    skb_out = nlmsg_new(msg_size, GFP_KERNEL);
+    if (!skb_out) {
+        pr_err("nl_module: failed to allocate new skb\n");
+        return;
+    }
+
     nlh = nlmsg_put(skb_out, 0, 0, NLMSG_DONE, msg_size, 0);
-    NETLINK_CB(skb_out).dst_group = 0; /* not in mcast group */
-        strncpy(nlmsg_data(nlh), msg, msg_size);
+    if (!nlh) {
+        pr_err("nl_module: nlmsg_put failed\n");
+        nlmsg_free(skb_out);
+        return;
+    }
 
+    NETLINK_CB(skb_out).dst_group = 0;
+    memcpy(nlmsg_data(nlh), reply_msg, msg_size);
     res = nlmsg_unicast(nl_sk, skb_out, pid);
-
-    if (res < 0)
-        printk(KERN_INFO "Error while sending bak to user\n");
+    if (res < 0) { pr_err("nl_module: error while sending\n"); }
 }
 
-struct netlink_kernel_cfg cfg = {
-   .groups  = 1,
-   .input = hello_nl_recv_msg,
-};
-
-static int __init hello_init(void)
+static int __init nl_module_init(void)
 {
-
-    printk("Entering: %s\n", __FUNCTION__);
+    struct netlink_kernel_cfg cfg = { .input = nl_recv_msg, };
     nl_sk = netlink_kernel_create(&init_net, NETLINK_USER, &cfg);
-
-    // nl_sk = netlink_kernel_create(&init_net, NETLINK_USER, 0, hello_nl_recv_msg,
-    //                              NULL, THIS_MODULE);
-    if (!nl_sk)
-    {
-        printk(KERN_ALERT "Error creating socket.\n");
-        return -10;
+    if (!nl_sk) {
+        pr_err("nl_module: error creating netlink socket\n");
+        return -ENOMEM;
     }
-
     return 0;
 }
 
-static void __exit hello_exit(void)
-{
+static void __exit nl_module_exit(void) { if (nl_sk) { netlink_kernel_release(nl_sk); } }
 
-    printk(KERN_INFO "exiting hello module\n");
-    netlink_kernel_release(nl_sk);
-}
-module_init(hello_init);
-module_exit(hello_exit);
+module_init(nl_module_init);
+module_exit(nl_module_exit);
 
 MODULE_LICENSE("GPL");
+MODULE_AUTHOR("KorotkovSasha");
+MODULE_DESCRIPTION("eltex module 5 task 5");

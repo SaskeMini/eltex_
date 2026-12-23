@@ -155,4 +155,8 @@ static ssize_t device_write(struct file *filp, const char __user *buff, size_t l
 
 module_init(chardev_init);
 module_exit(chardev_exit);
+
 MODULE_LICENSE("GPL");
+MODULE_AUTHOR("KorotkovSasha");
+ODULE_DESCRIPTION("eltex module 5 task 4");
+
