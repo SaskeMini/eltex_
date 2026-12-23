@@ -121,7 +121,7 @@ kobject_put(leds_kobj);
 
 ## 4 задание
 
-В ходе работы был написан модуль ядра, который будет обмениваться информацией с userspace через chardev. 
+В ходе работы был написан модуль ядра, который обменивается информацией с userspace через chardev. 
 
 За основу был взят уже готовый код: https://pastebin.com/EDFLWM3m
 
@@ -141,8 +141,11 @@ kobject_put(leds_kobj);
 
 ![Тестирование](4/Results.png)
 
+## 5 задание
 
+В ходе работы был написан модуль ядра, который обменивается информацией с userspace через netlink. 
 
+За основу был взят уже готовый код: https://stackoverflow.com/questions/27755246/netlink-socket-creation-returns-null
 
 
 
