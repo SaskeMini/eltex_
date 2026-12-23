@@ -176,3 +176,5 @@ kobject_put(leds_kobj);
 
 ![Тестирование](5/Results.png)
 
+dmesg - вывод логов (вывел для сообщения Default message от модуля)
+
