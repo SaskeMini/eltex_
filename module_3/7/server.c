@@ -29,6 +29,7 @@ int main(){
                 int res_len = 0;
                 buf2 = read_file(fd, &master_fds, &res_len);
                 if (!buf2){ continue; }
+                printf("Received file, send to other clients\n");
                 char len_file[64];
                 int len_to_send = snprintf(len_file, sizeof(len_file), "%d\n", res_len);
 
