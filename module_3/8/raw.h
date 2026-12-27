@@ -1,15 +1,23 @@
 #include <stdint.h>
-
-typedef enum {
-    FILTER_TASK6 = 1,
-    FILTER_DNS = 2,
-    FILTER_ALL = 3
-} FilterMode;
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <errno.h>
+#include <signal.h>
+#include <time.h>
+#include <sys/socket.h>
+#include <sys/ioctl.h>
+#include <net/if.h>
+#include <net/ethernet.h>
+#include <netinet/ip.h>
+#include <netinet/udp.h>
+#include <arpa/inet.h>
+#include <linux/if_packet.h>
 
 typedef struct {
-    FilterMode mode;
+    int mode;
     uint16_t port;
-    int limit;
     const char *iface;
 } SnifferConfig;
 

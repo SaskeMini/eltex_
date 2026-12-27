@@ -1,19 +1,4 @@
-#include "sniffer.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <errno.h>
-#include <signal.h>
-#include <time.h>
-#include <sys/socket.h>
-#include <sys/ioctl.h>
-#include <net/if.h>
-#include <net/ethernet.h>
-#include <netinet/ip.h>
-#include <netinet/udp.h>
-#include <arpa/inet.h>
-#include <linux/if_packet.h>
+#include "raw.h"
 
 static volatile sig_atomic_t running = 1;
 
@@ -23,14 +8,12 @@ static void sig_handler(int sig) {
 }
 
 static int check_filter(const SnifferConfig *cfg, uint16_t s_port, uint16_t d_port) {
-    if (cfg->mode == FILTER_TASK6) return (s_port == cfg->port || d_port == cfg->port);
-    if (cfg->mode == FILTER_DNS) return (s_port == 53 || d_port == 53);
-    if (cfg->mode == FILTER_ALL) return 1;
+    if (cfg->mode == 1) return (s_port == cfg->port || d_port == cfg->port);
+    if (cfg->mode == 2) return (s_port == 53 || d_port == 53);
     return 0;
 }
 
-static void print_entry(int num, double t, const struct ethhdr *eth,
-                        const struct iphdr *ip, const struct udphdr *udp) {
+static void print_entry(int num, double t, const struct ethhdr *eth, const struct iphdr *ip, const struct udphdr *udp) {
     char sip[INET_ADDRSTRLEN];
     char dip[INET_ADDRSTRLEN];
     struct in_addr sa = { .s_addr = ip->saddr };
@@ -39,63 +22,51 @@ static void print_entry(int num, double t, const struct ethhdr *eth,
     if (!inet_ntop(AF_INET, &sa, sip, sizeof(sip))) return;
     if (!inet_ntop(AF_INET, &da, dip, sizeof(dip))) return;
 
-    printf("#%d | %.6fs | %02x:%02x:%02x:%02x:%02x:%02x -> %02x:%02x:%02x:%02x:%02x:%02x | %s:%u -> %s:%u\n",
-           num, t,
-           eth->h_source[0], eth->h_source[1], eth->h_source[2],
-           eth->h_source[3], eth->h_source[4], eth->h_source[5],
-           eth->h_dest[0], eth->h_dest[1], eth->h_dest[2],
-           eth->h_dest[3], eth->h_dest[4], eth->h_dest[5],
+    printf("Num: %d\n Time: %.6fs\n Mac address sender: %02x:%02x:%02x:%02x:%02x:%02x\nMac address reciever: %02x:%02x:%02x:%02x:%02x:%02x\nIP sender: %s:%u\nIP reciever:%s:%u\n",
+           num, t, eth->h_source[0], eth->h_source[1], eth->h_source[2], eth->h_source[3], eth->h_source[4], eth->h_source[5],
+           eth->h_dest[0], eth->h_dest[1], eth->h_dest[2], eth->h_dest[3], eth->h_dest[4], eth->h_dest[5],
            sip, ntohs(udp->source), dip, ntohs(udp->dest));
+
     fflush(stdout);
 }
 
 int run_sniffer(const SnifferConfig *cfg) {
-    if (!cfg) {
-        fprintf(stderr, "config\n");
-        return 1;
-    }
+
+    if (!cfg) { fprintf(stderr, "config\n"); return 1; }
 
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
     sa.sa_handler = sig_handler;
-    if (sigaction(SIGINT, &sa, NULL) < 0) {
-        fprintf(stderr, "signal\n");
-        return 1;
-    }
+    if (sigaction(SIGINT, &sa, NULL) < 0) { fprintf(stderr, "signal\n"); return 1; }
 
     int sock = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
-    if (sock < 0) {
-        fprintf(stderr, "socket\n");
+    if (sock < 0) { fprintf(stderr, "socket\n"); return 1; }
+
+    struct ifreq ifr;
+    memset(&ifr, 0, sizeof(ifr));
+    if (strlen(cfg->iface) >= IFNAMSIZ) {
+        fprintf(stderr, "iface\n");
+        close(sock);
+        return 1;
+    }
+    strcpy(ifr.ifr_name, cfg->iface);
+
+    if (ioctl(sock, SIOCGIFINDEX, &ifr) < 0) {
+        fprintf(stderr, "ioctl\n");
+        close(sock);
         return 1;
     }
 
-    if (cfg->iface && cfg->iface[0] != '\0') {
-        struct ifreq ifr;
-        memset(&ifr, 0, sizeof(ifr));
-        if (strlen(cfg->iface) >= IFNAMSIZ) {
-            fprintf(stderr, "iface\n");
-            close(sock);
-            return 1;
-        }
-        strcpy(ifr.ifr_name, cfg->iface);
+    struct sockaddr_ll sll;
+    memset(&sll, 0, sizeof(sll));
+    sll.sll_family = AF_PACKET;
+    sll.sll_ifindex = ifr.ifr_ifindex;
+    sll.sll_protocol = htons(ETH_P_ALL);
 
-        if (ioctl(sock, SIOCGIFINDEX, &ifr) < 0) {
-            fprintf(stderr, "ioctl\n");
-            close(sock);
-            return 1;
-        }
-
-        struct sockaddr_ll sll;
-        memset(&sll, 0, sizeof(sll));
-        sll.sll_family = AF_PACKET;
-        sll.sll_ifindex = ifr.ifr_ifindex;
-        sll.sll_protocol = htons(ETH_P_ALL);
-
-        if (bind(sock, (struct sockaddr *)&sll, sizeof(sll)) < 0) {
-            fprintf(stderr, "bind\n");
-            close(sock);
-            return 1;
-        }
+    if (bind(sock, (struct sockaddr *)&sll, sizeof(sll)) < 0) {
+        fprintf(stderr, "bind\n");
+        close(sock);
+        return 1;
     }
 
     uint8_t buf[65536];
@@ -107,7 +78,7 @@ int run_sniffer(const SnifferConfig *cfg) {
     }
 
     int count = 0;
-    while (running && (cfg->limit == 0 || count < cfg->limit)) {
+    while (running) {
         ssize_t len = recvfrom(sock, buf, sizeof(buf), 0, NULL, NULL);
         if (len < 0) {
             if (errno == EINTR) continue;
