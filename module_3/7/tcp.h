@@ -15,6 +15,7 @@
 
 #define PORT 8080
 #define RIGHTS 0644
+#define IP_ADDRESS "172.30.208.1"
 
 int create_server_socket();
 int send_all(int, const void *, int);
